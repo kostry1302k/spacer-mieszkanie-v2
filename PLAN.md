@@ -1,4 +1,4 @@
-# Plan prac – wirtualny spacer M12
+# Plan prac – wirtualny spacer (etapy 0–8 z M12, potem M21 i generator spacerów)
 
 Każdy etap kończy się wersją, którą da się otworzyć w przeglądarce: `npm run build` bez błędów, sprawdzenie na komputerze i w widoku mobilnym, commit, publikacja na GitHub Pages. Zasady i struktura plików: [CLAUDE.md](CLAUDE.md). Wymiary: [materialy/wymiary.md](materialy/wymiary.md).
 
@@ -120,3 +120,26 @@ Każdy etap kończy się wersją, którą da się otworzyć w przeglądarce: `np
 - **Brak pasujących mebli CC0** – buildery proceduralne jako domyślna ścieżka, GLB tylko tam, gdzie wyraźnie podnoszą jakość.
 - **iOS Safari** – brak pointer lock (tylko dotyk), ograniczenia pamięci GPU, gesty systemowe; testy od etapu 3.
 - **Elektryka orientacyjna** – po otrzymaniu rzutu instalacji od dewelopera poprawka tylko w apartment.ts.
+
+---
+
+## Produkt końcowy – plan z 29.11.2026
+Kolejność zaakceptowana przez właściciela: najpierw jakość na M21, potem generator, na końcu pilotaż. Jeden krok naraz; po każdym pokaz efektu, publikacja po akceptacji.
+
+### Etap A – produkt na M21
+- [x] **A1 Wycieczka 360°:** kropki w panoramie do sąsiednich pokoi, płynne przejście, zmiana stylu bez wychodzenia z panoramy, obracanie telefonem; na telefonie start od wycieczki.
+- [ ] **A2 Wieczór w panoramach:** 24 panoramy wieczorne, przełącznik dzień/wieczór w panoramie.
+- [ ] **A3 Lepszy obraz w spacerze na żywo:** test (panoramy jako odbicia i światło otoczenia pokoju, lekkie cieniowanie kątów), porównanie przed/po, zostaje to, co zaakceptowane.
+- [ ] **A4 Miarka:** wymiary pokoi na rzucie z góry, mierzenie odległości kliknięciem w dwa punkty.
+- [ ] **A5 Pierwsze wrażenie:** ekran ładowania z postępem, link do pokoju i stylu, miniatura linku, komunikat dla starych przeglądarek.
+- [ ] **A6 Testy na urządzeniach:** iPhone, Android, słabszy laptop – płynność, czas ładowania, poprawki.
+
+### Etap B – generator „spacery”
+- [ ] **B1** Prywatne repo, folder na klienta, prywatne linki (Cloudflare Pages), logo i kontakt pośrednika w spacerze.
+- [ ] **B2** Jedno polecenie: panoramy, zdjęcia do ogłoszeń i klipy z danych mieszkania.
+- [ ] **B3** M12 w nowym silniku jako test generatora (z pomiarem czasu pracy).
+- [ ] **B4** Instrukcja „nowe mieszkanie”, lista kontrolna jakości, ankieta dla klienta.
+- [ ] **B5** Katalog mebli (strona z podglądem).
+
+### Etap C – pilotaż
+- [ ] Mieszkanie od pośrednika przez cały proces, z pomiarem czasu i opinią.

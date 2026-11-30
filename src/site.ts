@@ -33,6 +33,8 @@ export interface Panorama {
   lampGain?: number;
   /** Światło wypełniające (domyślnie 45, jak lampa fotografa odbita od sufitu); 0 – bez. */
   fill?: number;
+  /** Podpis w wycieczce, gdy pokój ma kilka panoram (domyślnie nazwa pokoju). */
+  label?: string;
 }
 
 export const { id: siteId, apartment, badge } = site;

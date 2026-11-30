@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { apartment, badge, DEFAULT_MODE, MODES, panoramas, siteId } from './site';
-import { PanoramaViewer } from './ui/panorama';
-import { pointInPolygon } from './core/plan';
+import { PanoramaViewer, type PanoSpot, type PanoView } from './ui/panorama';
+import { inVariant, pointInPolygon, wallAxis, wallsFor } from './core/plan';
 import type { ModeId } from './data/modes';
 import type { Room, Variant } from './data/types';
 import { buildApartmentModel, type ApartmentModel } from './geometry/apartmentModel';
@@ -56,7 +56,7 @@ scene.add(labels.group);
 
 const player = new Player();
 const doors = new DoorController();
-const hud = new WalkHud(hudRoot, isTouch, () => startWalk());
+const hud = new WalkHud(hudRoot, isTouch, () => startWalk(), () => void openPanorama(tourStart()));
 const MINIMAP_SIZES = isTouch ? [120, 240] : [170, 300];
 let minimapBig = false;
 const minimap = new Minimap(apartment, MINIMAP_SIZES[0]);
@@ -99,8 +99,10 @@ const walkActive = () => desktop.locked || touchWalking;
 
 const sidebar = document.createElement('div');
 sidebar.className = 'sidebar';
-// ── Panoramy 360° z Blendera: przycisk w pokoju, który ma render dla bieżącego stylu i pory dnia (też klawisz P) ──
-const pano = new PanoramaViewer(() => applyView());
+// ── Panoramy 360° z Blendera: przycisk w pokoju, który ma render dla bieżącego stylu i pory dnia (też klawisz P).
+// W panoramie wycieczka: kropki do innych miejsc i przełącznik stylu; po wyjściu gracz stoi w miejscu panoramy. ──
+type PanoramaPoint = (typeof panoramas)[number];
+const pano = new PanoramaViewer((heading) => closePanorama(heading));
 document.querySelector('#app')!.appendChild(pano.element);
 const panoButton = document.createElement('button');
 panoButton.type = 'button';
@@ -112,36 +114,141 @@ panoButton.hidden = true;
 let panoReady = new Set<string>();
 fetch(`${import.meta.env.BASE_URL}pano/${siteId}/index.json`)
   .then((r) => (r.ok ? r.json() : []), () => [])
-  .then((names: string[]) => (panoReady = new Set(names)));
-const panoKey = (p: { id: string }) => `${loadedMode}-${p.id}-${store.get().time}`;
+  .then((names: string[]) => {
+    panoReady = new Set(names);
+    hud.setTourAvailable(Boolean(tourStart()));
+  });
+const panoKey = (p: { id: string }, mode = loadedMode) => `${mode}-${p.id}-${store.get().time}`;
+const panoUrl = (p: PanoramaPoint, mode: ModeId) => `${import.meta.env.BASE_URL}pano/${siteId}/${panoKey(p, mode)}.jpg`;
+const roomName = (id: string) => apartment.rooms.find((r) => r.id === id)?.name ?? id;
+const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
-function currentPanorama() {
+function currentPanorama(): PanoramaPoint | undefined {
   const room = apartment.rooms.find((r) => pointInPolygon(player.x, player.y, r.polygon));
   // Najbliższa gotowa panorama w pokoju, w którym stoi gracz.
-  const near = (p: { x: number; y: number }) => Math.hypot(p.x - player.x, p.y - player.y);
-  return panoramas.filter((p) => p.room === room?.id && panoReady.has(panoKey(p))).sort((a, b) => near(a) - near(b))[0];
+  return panoramas.filter((p) => p.room === room?.id && panoReady.has(panoKey(p))).sort((a, b) => distance(a, player) - distance(b, player))[0];
 }
 
+/** Początek wycieczki: panorama w pokoju gracza, a gdy jej brak – najbliższa. */
+function tourStart(): PanoramaPoint | undefined {
+  const ready = panoramas.filter((p) => panoReady.has(panoKey(p, loadedMode ?? DEFAULT_MODE)));
+  return currentPanorama() ?? ready.sort((a, b) => distance(a, player) - distance(b, player))[0];
+}
+
+/** Przejścia między pokojami (drzwi i otwory od podłogi): środek otworu i pokoje po obu jego stronach. */
+function passages(): { x: number; y: number; rooms: [string, string] }[] {
+  const variant = variantOf(store.get());
+  const rooms = apartment.rooms.filter((r) => inVariant(r, variant));
+  const roomAt = (x: number, y: number) => rooms.find((r) => pointInPolygon(x, y, r.polygon))?.id;
+  const walls = wallsFor(apartment, variant);
+  return apartment.openings.flatMap((o) => {
+    const wall = walls.find((w) => w.id === o.wallId);
+    if (!wall || o.sill > 0) return [];
+    const c = (o.from + o.to) / 2;
+    const alongX = wallAxis(wall) === 'x';
+    const [x, y] = alongX ? [c, (wall.y0 + wall.y1) / 2] : [(wall.x0 + wall.x1) / 2, c];
+    const reach = (alongX ? wall.y1 - wall.y0 : wall.x1 - wall.x0) / 2 + 25;
+    const a = alongX ? roomAt(x, y - reach) : roomAt(x - reach, y);
+    const b = alongX ? roomAt(x, y + reach) : roomAt(x + reach, y);
+    return a && b && a !== b ? [{ x, y, rooms: [a, b] as [string, string] }] : [];
+  });
+}
+
+/**
+ * Kropki z panoramy `p`: inne miejsca w tym samym pokoju (po dojściu patrzymy w kierunku ruchu) i przejścia
+ * do sąsiednich pokoi – do najbliższej tam panoramy, po wejściu patrzymy w jej główny kadr (`yaw`).
+ */
+function spotsFor(p: PanoramaPoint, mode: ModeId): PanoSpot[] {
+  const blockers = wallBoxes(apartment, variantOf(store.get())).filter((b) => b.z0 < 100);
+  const clear = (x: number, y: number) => !blockers.some((w) => segmentHitsRect(p.x, p.y, x, y, w));
+  const ready = panoramas.filter((q) => q !== p && panoReady.has(panoKey(q, mode)));
+  const spots: PanoSpot[] = ready
+    .filter((q) => q.room === p.room && clear(q.x, q.y))
+    .map((q) => ({ label: q.label ?? roomName(q.room), x: q.x, y: q.y, heading: Math.atan2(q.x - p.x, q.y - p.y), go: () => void goToPanorama(q) }));
+  const doorTo = new Map<string, { x: number; y: number }>();
+  for (const pass of passages()) {
+    if (!pass.rooms.includes(p.room) || !clear(pass.x, pass.y)) continue;
+    const other = pass.rooms[0] === p.room ? pass.rooms[1] : pass.rooms[0];
+    const known = doorTo.get(other);
+    if (!known || distance(pass, p) < distance(known, p)) doorTo.set(other, pass);
+  }
+  for (const [room, door] of doorTo) {
+    const target = ready.filter((q) => q.room === room).sort((a, b) => distance(a, door) - distance(b, door))[0];
+    if (target) spots.push({ label: roomName(room), x: door.x, y: door.y, heading: THREE.MathUtils.degToRad(target.yaw), go: () => void goToPanorama(target) });
+  }
+  return spots;
+}
+
+let panoAt: PanoramaPoint | null = null;
+let panoMode: ModeId = DEFAULT_MODE;
 let panoLoading = false;
 
-async function openPanorama(): Promise<void> {
-  const p = currentPanorama();
-  if (!p || store.get().view !== 'walk' || pano.active || panoLoading) return;
+function panoView(p: PanoramaPoint): PanoView {
+  return {
+    caption: `${p.label ?? roomName(p.room)} · ${MODES[panoMode].label}`,
+    point: p,
+    spots: spotsFor(p, panoMode),
+    choices: Object.values(MODES)
+      .filter((m) => panoReady.has(panoKey(p, m.id)))
+      .map((m) => ({ label: m.label, active: m.id === panoMode, pick: () => void switchPanoramaMode(m.id) })),
+  };
+}
+
+async function loadPanorama(p: PanoramaPoint, mode: ModeId): Promise<THREE.Texture | null> {
+  if (panoLoading) return null;
   panoLoading = true;
+  try {
+    return await pano.load(panoUrl(p, mode));
+  } finally {
+    panoLoading = false;
+  }
+}
+
+async function openPanorama(p = currentPanorama()): Promise<void> {
+  if (!p || !loadedMode || store.get().view !== 'walk' || pano.active) return;
   hud.setHint('Wczytywanie zdjęcia 360°…');
-  const texture = await pano.load(`${import.meta.env.BASE_URL}pano/${siteId}/${panoKey(p)}.jpg`);
-  panoLoading = false;
+  panoMode = loadedMode;
+  const texture = await loadPanorama(p, panoMode);
   hud.setHint(null);
-  const room = apartment.rooms.find((r) => r.id === p.room)!;
-  // Panorama otwiera się w kierunku, w który patrzy gracz (yaw w rzucie rośnie w lewo, jak obrót w panoramie).
-  const turn = player.yaw - THREE.MathUtils.degToRad(p.yaw);
+  if (!texture) return;
+  panoAt = p;
+  // Panorama otwiera się w kierunku, w który patrzy gracz.
   void hud.transition(() => {
     desktop.unlock();
     desktop.enabled = touch.enabled = false;
     hud.hideAll();
     sidebar.hidden = true;
-    pano.show(texture, `${room.name} – ${MODES[loadedMode!].name}`, turn);
+    pano.show(texture, panoView(p), player.yaw);
   });
+}
+
+async function goToPanorama(q: PanoramaPoint): Promise<void> {
+  if (pano.busy) return;
+  const texture = await loadPanorama(q, panoMode);
+  if (!texture) return;
+  if (!pano.active) return texture.dispose();
+  panoAt = q;
+  pano.moveTo(texture, panoView(q));
+}
+
+async function switchPanoramaMode(mode: ModeId): Promise<void> {
+  if (!panoAt || pano.busy) return;
+  const texture = await loadPanorama(panoAt, mode);
+  if (!texture) return;
+  if (!pano.active) return texture.dispose();
+  panoMode = mode;
+  pano.swap(texture, panoView(panoAt));
+}
+
+/** Po wyjściu z panoramy gracz stoi w jej miejscu, patrzy tam, gdzie w panoramie, a spacer przechodzi na wybrany styl. */
+function closePanorama(heading: number): void {
+  if (panoAt) {
+    player.place(panoAt.x, panoAt.y, THREE.MathUtils.radToDeg(heading));
+    player.settle([...colliders, ...doors.colliders()]);
+  }
+  panoAt = null;
+  if (panoMode !== store.get().mode) store.set({ mode: panoMode });
+  applyView();
 }
 
 /** Punkty panoram dostępnych dla bieżącego stylu i pory dnia – na minimapę. */

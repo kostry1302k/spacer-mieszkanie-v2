@@ -4,8 +4,8 @@ import type { Panorama } from '../../src/site';
 // Ekspozycja dobrana na próbnych renderach (npm run panoramas -- --test): pokoje od północy jaśniej, balkon ciemniej,
 // pomieszczenia bez okna – słabsze lampy (inaczej prześwietlone).
 export const panoramy: Panorama[] = [
-  { id: 'salon', room: 'pokoj', x: 150, y: 470, z: 160, yaw: 0, exposure: 5.3 }, // od jadalni na balkon
-  { id: 'kanapa', room: 'pokoj', x: 240, y: 780, z: 160, yaw: 180, exposure: 4.7 }, // od balkonu na kuchnię i jadalnię
+  { id: 'salon', room: 'pokoj', x: 150, y: 470, z: 160, yaw: 0, exposure: 5.3, label: 'Salon · jadalnia' }, // od jadalni na balkon
+  { id: 'kanapa', room: 'pokoj', x: 240, y: 780, z: 160, yaw: 180, exposure: 4.7, label: 'Salon · sofa' }, // od balkonu na kuchnię i jadalnię
   { id: 'sypialnia', room: 'sypialnia', x: 740, y: -60, z: 160, yaw: 100, exposure: 6.5 },
   { id: 'gabinet', room: 'gabinet', x: 480, y: -90, z: 160, yaw: 135, exposure: 6.5 },
   { id: 'lazienka', room: 'lazienka', x: 500, y: 180, z: 160, yaw: 30, exposure: 4.7, lampGain: 0.25 },

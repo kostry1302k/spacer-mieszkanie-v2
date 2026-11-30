@@ -19,18 +19,34 @@ export class WalkHud {
   private readonly loading = div('loading-pill');
   private subtitle = '';
 
-  constructor(container: HTMLElement, private readonly touch: boolean, onStart: () => void) {
+  constructor(container: HTMLElement, private readonly touch: boolean, onStart: () => void, onTour: () => void) {
     this.overlay.innerHTML = `
       <div class="overlay-card">
         <h1>Spacer po mieszkaniu</h1>
         <p class="overlay-status"></p>
         <ul class="keys">${touch ? TOUCH_KEYS : DESKTOP_KEYS}</ul>
-        <button type="button" class="primary">${touch ? 'Dotknij, aby zacząć' : 'Kliknij, aby zacząć'}</button>
+        <div class="overlay-actions">
+          <button type="button" class="primary walk">${touch ? 'Dotknij, aby zacząć' : 'Kliknij, aby zacząć'}</button>
+          <button type="button" class="secondary tour" hidden>◉ Wycieczka 360° – zdjęcia pokoi</button>
+        </div>
       </div>`;
-    this.overlay.querySelector('button')!.addEventListener('click', onStart);
+    this.overlay.querySelector('.walk')!.addEventListener('click', onStart);
+    this.overlay.querySelector('.tour')!.addEventListener('click', onTour);
     this.loading.hidden = true;
     container.append(this.crosshair, this.hint, this.overlay, this.fade, this.loading);
     this.setActive(false);
+  }
+
+  /** Przycisk wycieczki 360°, gdy są panoramy; na telefonie to główna opcja (najlepszy obraz bez obciążania telefonu). */
+  setTourAvailable(available: boolean): void {
+    const tour = this.overlay.querySelector<HTMLButtonElement>('.tour')!;
+    const walk = this.overlay.querySelector<HTMLButtonElement>('.walk')!;
+    tour.hidden = !available;
+    if (!available || !this.touch) return;
+    tour.className = 'primary tour';
+    walk.className = 'secondary walk';
+    walk.textContent = 'Spacer 3D';
+    tour.after(walk);
   }
 
   /** Spacer trwa – celownik (na komputerze) zamiast ekranu startowego. */
@@ -58,7 +74,7 @@ export class WalkHud {
   }
 
   setPaused(): void {
-    this.overlay.querySelector('button')!.textContent = 'Kliknij, aby kontynuować';
+    this.overlay.querySelector('.walk')!.textContent = 'Kliknij, aby kontynuować';
   }
 
   hideAll(): void {

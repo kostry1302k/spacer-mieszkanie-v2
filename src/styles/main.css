@@ -417,7 +417,8 @@ kbd {
 }
 
 /* Panorama 360° */
-.pano-on .panel {
+.pano-on .panel,
+.pano-on .badge {
   display: none;
 }
 
@@ -462,17 +463,136 @@ kbd {
   cursor: pointer;
 }
 
-.pano-caption {
+/* Pasek na dole panoramy: gdzie jestem + przełącznik stylu */
+.pano-bar {
   position: absolute;
   left: 50%;
   bottom: max(16px, env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 24px);
+}
+
+.pano-caption {
   margin: 0;
   padding: 8px 14px;
-  transform: translateX(-50%);
   border-radius: var(--radius);
   background: var(--hud-bg);
   color: var(--hud-fg);
   font-size: 14px;
   white-space: nowrap;
   pointer-events: none;
+}
+
+.pano-choices {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: var(--radius);
+  background: var(--hud-bg);
+}
+
+.pano-choices button,
+.pano-gyro {
+  min-height: 40px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--hud-muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pano-choices button.active,
+.pano-gyro.active {
+  background: #c9a27a;
+  color: #1c1a18;
+}
+
+.pano-gyro {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: max(12px, env(safe-area-inset-right));
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+}
+
+/* Kropki przejść: koło „leżące” na podłodze (spłaszczone wg kąta patrzenia) i podpis nad nim */
+.pano-spots {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.pano-spots.hidden {
+  opacity: 0;
+}
+
+.pano-spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.pano-spot .ring {
+  position: absolute;
+  left: calc(var(--size) / -2);
+  top: calc(var(--size) / -2);
+  width: var(--size);
+  height: var(--size);
+  border: 3px solid rgba(255, 255, 255, 0.95);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 4px 14px rgba(0, 0, 0, 0.35);
+  transform: scaleY(var(--tilt, 1));
+  transition: background 0.2s, transform 0.2s;
+}
+
+.pano-spot:hover .ring,
+.pano-spot:focus-visible .ring {
+  background: rgba(201, 162, 122, 0.75);
+}
+
+.pano-spot .label {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--size) / 2 * var(--tilt, 1) + 8px);
+  transform: translateX(-50%);
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  color: var(--hud-fg);
+  font: 13px system-ui, sans-serif;
+  white-space: nowrap;
+}
+
+/* Ekran startowy: druga opcja – wycieczka 360° */
+.overlay-actions {
+  display: grid;
+  gap: 8px;
+}
+
+.secondary {
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--hud-fg);
+  font: 600 15px system-ui, sans-serif;
+  cursor: pointer;
 }
