@@ -35,6 +35,8 @@ export interface DesktopControlsEvents {
  */
 export class DesktopControls {
   enabled = false;
+  /** Spacer bez blokady kursora (przeglądarka jej odmówiła, np. podgląd w ramce): rozglądanie przeciąganiem. */
+  free = false;
   private keys: KeyState = { up: false, down: false, left: false, right: false, run: false };
   private drag: { x: number; y: number; moved: number } | null = null;
 
@@ -64,13 +66,31 @@ export class DesktopControls {
     return { forward: +k.up - +k.down, strafe: +k.right - +k.left, run: k.run };
   }
 
-  lock(): void {
-    // requestPointerLock może zwrócić Promise odrzucony np. w ramce bez uprawnień – wtedy zostaje przeciąganie.
-    const result = this.dom.requestPointerLock() as unknown as Promise<void> | undefined;
-    result?.catch?.(() => undefined);
+  /** Prosi o blokadę kursora; false, gdy przeglądarka odmówi (Chrome odrzuca Promise, Safari wysyła pointerlockerror). */
+  lock(): Promise<boolean> {
+    return new Promise((resolve) => {
+      const done = (ok: boolean) => {
+        document.removeEventListener('pointerlockchange', onChange);
+        document.removeEventListener('pointerlockerror', onError);
+        clearTimeout(timer);
+        resolve(ok);
+      };
+      const onChange = () => this.locked && done(true);
+      const onError = () => done(false);
+      document.addEventListener('pointerlockchange', onChange);
+      document.addEventListener('pointerlockerror', onError);
+      const timer = setTimeout(() => done(this.locked), 1000);
+      try {
+        const result = this.dom.requestPointerLock() as unknown as Promise<void> | undefined;
+        result?.catch?.(() => done(false));
+      } catch {
+        done(false);
+      }
+    });
   }
 
   unlock(): void {
+    this.free = false;
     if (this.locked) document.exitPointerLock();
   }
 
@@ -83,6 +103,12 @@ export class DesktopControls {
       e.preventDefault();
     }
     if (down && e.code === 'KeyE' && !e.repeat) this.events.onInteract();
+    // Bez blokady kursora Esc nie zdejmuje jej sam – pauzę zgłaszamy jak przy zwolnieniu blokady.
+    if (down && e.code === 'Escape' && this.free) {
+      this.free = false;
+      this.resetKeys();
+      this.events.onLockChange(false);
+    }
   }
 
   private onMouseDown(e: MouseEvent): void {
@@ -110,7 +136,9 @@ export class DesktopControls {
     if (!this.drag || e.button !== 0) return;
     const wasClick = this.drag.moved < CLICK_TOLERANCE;
     this.drag = null;
-    if (wasClick && this.enabled) this.lock();
+    if (!wasClick || !this.enabled) return;
+    if (this.free) this.events.onInteract(); // klik bez przeciągania = drzwi pod celownikiem
+    else void this.lock();
   }
 
   private resetKeys(): void {

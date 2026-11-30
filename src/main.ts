@@ -91,11 +91,16 @@ function startWalk(): void {
     touchWalking = true;
     hud.setActive(true);
   } else {
-    desktop.lock();
+    // Gdy przeglądarka nie pozwala zablokować kursora (np. podgląd w ramce), spacer i tak rusza – z przeciąganiem myszą.
+    void desktop.lock().then((locked) => {
+      if (locked || desktop.locked) return;
+      desktop.free = true;
+      hud.setActive(true);
+    });
   }
 }
 
-const walkActive = () => desktop.locked || touchWalking;
+const walkActive = () => desktop.locked || desktop.free || touchWalking;
 
 const sidebar = document.createElement('div');
 sidebar.className = 'sidebar';

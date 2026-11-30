@@ -36,6 +36,8 @@ const lonOf = (heading: number) => Math.PI - heading;
 const direction = (lon: number, lat: number) => new THREE.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
 const MOVE_MS = 650;
 const SWAP_MS = 400;
+/** Kropki przejść unoszą się tuż pod linią wzroku (cm nad podłogą) – w drzwiach widać je od razu, bez patrzenia w dół. */
+const SPOT_HEIGHT = 140;
 
 interface Sphere {
   mesh: THREE.Mesh<THREE.SphereGeometry, THREE.MeshBasicMaterial>;
@@ -294,8 +296,8 @@ export class PanoramaViewer {
       el.innerHTML = '<span class="ring"></span><span class="label"></span>';
       el.querySelector('.label')!.textContent = s.label;
       const dist = Math.hypot(s.x - x, s.y - y);
-      const dir = direction(lonOf(Math.atan2(s.x - x, s.y - y)), -Math.atan2(z, dist));
-      el.style.setProperty('--size', `${THREE.MathUtils.clamp(9000 / dist, 34, 64)}px`);
+      const dir = direction(lonOf(Math.atan2(s.x - x, s.y - y)), Math.atan2(SPOT_HEIGHT - z, dist));
+      el.style.setProperty('--size', `${THREE.MathUtils.clamp(9000 / dist, 40, 64)}px`);
       el.addEventListener('click', () => {
         if (this.busy) return;
         this.picked = { dir, heading: s.heading };
@@ -306,7 +308,7 @@ export class PanoramaViewer {
     this.spotLayer.replaceChildren(...this.spots.map((s) => s.el));
   }
 
-  /** Kropki przyklejone do podłogi w panoramie; spłaszczone jak koło widziane pod kątem. */
+  /** Kropki przyklejone do miejsc w panoramie (drzwi, inne punkty pokoju). */
   private placeSpots(w: number, h: number): void {
     const forward = this.camera.getWorldDirection(new THREE.Vector3());
     for (const { el, dir } of this.spots) {
@@ -315,7 +317,6 @@ export class PanoramaViewer {
       el.hidden = !visible;
       if (!visible) continue;
       el.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px)`;
-      el.style.setProperty('--tilt', String(THREE.MathUtils.clamp(-dir.y * 2.4, 0.35, 1)));
     }
   }
 

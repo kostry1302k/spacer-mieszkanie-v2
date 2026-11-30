@@ -523,7 +523,7 @@ kbd {
   color: var(--hud-fg);
 }
 
-/* Kropki przejść: koło „leżące” na podłodze (spłaszczone wg kąta patrzenia) i podpis nad nim */
+/* Kropki przejść: okrągły przycisk tuż pod linią wzroku (w drzwiach), z kropką w środku i podpisem nad nim */
 .pano-spots {
   position: absolute;
   inset: 0;
@@ -556,21 +556,31 @@ kbd {
   height: var(--size);
   border: 3px solid rgba(255, 255, 255, 0.95);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.22);
+  background: rgba(28, 26, 24, 0.35);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.25), 0 4px 14px rgba(0, 0, 0, 0.35);
-  transform: scaleY(var(--tilt, 1));
   transition: background 0.2s, transform 0.2s;
+}
+
+.pano-spot .ring::after {
+  content: '';
+  position: absolute;
+  inset: 30%;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.95);
 }
 
 .pano-spot:hover .ring,
 .pano-spot:focus-visible .ring {
-  background: rgba(201, 162, 122, 0.75);
+  background: rgba(201, 162, 122, 0.85);
+  transform: scale(1.12);
 }
 
 .pano-spot .label {
   position: absolute;
   left: 0;
-  bottom: calc(var(--size) / 2 * var(--tilt, 1) + 8px);
+  bottom: calc(var(--size) / 2 + 8px);
   transform: translateX(-50%);
   padding: 5px 10px;
   border-radius: 999px;
