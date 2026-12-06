@@ -28,6 +28,9 @@ args.add_argument('--lamps-from', help='lampy z innego pliku świateł (np. wiec
 args.add_argument('--lamp-gain', type=float, default=1, help='mnożnik mocy lamp (pomieszczenia oświetlone tylko lampami)')
 args.add_argument('--look', default='AgX - Base Contrast', help='krzywa kontrastu AgX (panoramy: łagodniejsza – mniej przepaleń przy oknie, jaśniejsze kąty)')
 args.add_argument('--fill', type=float, default=0, help='światło wypełniające pod sufitem nad kamerą (W przy ekspozycji 0), jak lampa fotografa odbita od sufitu')
+args.add_argument('--sky', type=float, help='siła nieba zamiast tej z pliku świateł (np. wieczorem ciemniej niż w spacerze)')
+args.add_argument('--spot-above', type=float, help='lampy wyżej niż tyle metrów świecą w dół stożkiem (oczka, lampy wiszące)')
+args.add_argument('--sky-tint', help='barwa nieba r,g,b (mnożnik), np. wieczorem granat zmierzchu 0.45,0.6,1')
 args.add_argument('--exposure', type=float, default=4.5, help='ekspozycja wnętrza w EV (jak w aparacie): podgląd i jasność lightmapy w spacerze')
 a = args.parse_args(sys.argv[sys.argv.index('--') + 1:])
 
@@ -66,7 +69,7 @@ nodes.clear()
 env = nodes.new('ShaderNodeTexEnvironment')
 env.image = bpy.data.images.load(os.path.abspath(lights['hdri']))
 bg = nodes.new('ShaderNodeBackground')
-bg.inputs['Strength'].default_value = lights['hdriStrength']
+bg.inputs['Strength'].default_value = lights['hdriStrength'] if a.sky is None else a.sky
 out = nodes.new('ShaderNodeOutputWorld')
 coord = nodes.new('ShaderNodeTexCoord')
 mapping = nodes.new('ShaderNodeMapping')
@@ -76,7 +79,14 @@ links.new(mapping.outputs['Vector'], env.inputs['Vector'])
 neutral = nodes.new('ShaderNodeHueSaturation')  # HDRI z trawą barwiło wnętrze na zielono – niebo przygaszone do neutralnego
 neutral.inputs['Saturation'].default_value = 0.35
 links.new(env.outputs['Color'], neutral.inputs['Color'])
-links.new(neutral.outputs['Color'], bg.inputs['Color'])
+if a.sky_tint:
+    tint = nodes.new('ShaderNodeVectorMath')  # kolor × barwa (mnożenie po składowych)
+    tint.operation = 'MULTIPLY'
+    tint.inputs[1].default_value = [float(v) for v in a.sky_tint.split(',')]
+    links.new(neutral.outputs['Color'], tint.inputs[0])
+    links.new(tint.outputs['Vector'], bg.inputs['Color'])
+else:
+    links.new(neutral.outputs['Color'], bg.inputs['Color'])
 links.new(bg.outputs['Background'], out.inputs['Surface'])
 
 
@@ -106,14 +116,19 @@ if lights.get('sun'):
 
 # ── Lampy: punktowe; three.js (cd, y w górę) → Blender (W, z w górę) ──
 for i, lamp in enumerate(lights['lamps']):
-    data = bpy.data.lights.new(f'lamp{i}', type='POINT')
+    x, y, z = lamp['position']
+    # Lampy pod sufitem (oczka, wiszące pod kloszem) świecą w dół stożkiem – inaczej rozświetlają sufit i całe wnętrze jest płaskie.
+    spot = a.spot_above is not None and y > a.spot_above
+    data = bpy.data.lights.new(f'lamp{i}', type='SPOT' if spot else 'POINT')
+    if spot:
+        data.spot_size = math.radians(130)
+        data.spot_blend = 0.6
     data.energy = 4 * math.pi * lamp['candela'] * 2 ** -a.exposure * a.lamp_gain  # lampy wyglądają jak w spacerze mimo rozjaśnienia wnętrza
     data.shadow_soft_size = 0.04
     hexc = lamp['color']
     data.color = tuple(srgb_to_linear(((hexc >> s) & 255) / 255) for s in (16, 8, 0))
     obj = bpy.data.objects.new(f'lamp{i}', data)
-    x, y, z = lamp['position']
-    obj.location = (x, -z, y)
+    obj.location = (x, -z, y)  # reflektor w Blenderze domyślnie świeci w dół (−Z)
     scene.collection.objects.link(obj)
 
 if a.preview or a.panorama or a.still:

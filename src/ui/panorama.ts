@@ -1,5 +1,5 @@
 // Panorama 360° (render z Blendera): pełny ekran, rozglądanie przeciąganiem albo obracaniem telefonu, przybliżanie
-// kółkiem / dwoma palcami, kropki przejść do innych miejsc (wycieczka) i przełącznik stylu.
+// kółkiem / dwoma palcami, kropki przejść do innych miejsc (wycieczka) i przełączniki stylu oraz pory dnia.
 import * as THREE from 'three';
 
 /** Miejsce kamery panoramy w rzucie (cm) i kierunek środka obrazu (stopnie, 0 = +Y w rzucie). */
@@ -27,6 +27,8 @@ export interface PanoView {
   point: PanoPoint;
   spots: PanoSpot[];
   choices: PanoChoice[];
+  /** Pora dnia (dzień / wieczór) – gdy dla tego miejsca są oba rendery. */
+  times: PanoChoice[];
 }
 
 // Kierunek w rzucie ψ (0 = +Y, rośnie w lewo jak yaw gracza) ↔ kierunek kamery w scenie panoramy.
@@ -61,6 +63,7 @@ export class PanoramaViewer {
   private current: Sphere;
   private readonly caption = document.createElement('p');
   private readonly choices = document.createElement('div');
+  private readonly times = document.createElement('div');
   private readonly spotLayer = document.createElement('div');
   private readonly gyroButton = document.createElement('button');
   private spots: { el: HTMLButtonElement; dir: THREE.Vector3 }[] = [];
@@ -102,11 +105,14 @@ export class PanoramaViewer {
     close.textContent = '✕ Wróć do spaceru';
     close.addEventListener('click', () => this.close());
     this.caption.className = 'pano-caption';
-    this.choices.className = 'pano-choices';
+    this.choices.className = this.times.className = 'pano-choices';
     this.spotLayer.className = 'pano-spots';
     const bar = document.createElement('div');
     bar.className = 'pano-bar';
-    bar.append(this.caption, this.choices);
+    const options = document.createElement('div');
+    options.className = 'pano-options';
+    options.append(this.choices, this.times);
+    bar.append(this.caption, options);
     this.gyroButton.type = 'button';
     this.gyroButton.className = 'pano-gyro';
     this.gyroButton.textContent = 'Obracaj telefonem';
@@ -277,17 +283,19 @@ export class PanoramaViewer {
 
   private setView(view: PanoView): void {
     this.caption.textContent = view.caption;
-    this.choices.replaceChildren(
-      ...view.choices.map((c) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.textContent = c.label;
-        b.classList.toggle('active', c.active);
-        b.addEventListener('click', () => !c.active && !this.busy && c.pick());
-        return b;
-      }),
-    );
-    this.choices.hidden = view.choices.length < 2;
+    for (const [row, choices] of [[this.choices, view.choices], [this.times, view.times]] as const) {
+      row.replaceChildren(
+        ...choices.map((c) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = c.label;
+          b.classList.toggle('active', c.active);
+          b.addEventListener('click', () => !c.active && !this.busy && c.pick());
+          return b;
+        }),
+      );
+      row.hidden = choices.length < 2;
+    }
     const { x, y, z } = view.point;
     this.spots = view.spots.map((s) => {
       const el = document.createElement('button');

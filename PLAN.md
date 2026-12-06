@@ -128,7 +128,7 @@ Kolejność zaakceptowana przez właściciela: najpierw jakość na M21, potem g
 
 ### Etap A – produkt na M21
 - [x] **A1 Wycieczka 360°:** kropki w panoramie do sąsiednich pokoi, płynne przejście, zmiana stylu bez wychodzenia z panoramy, obracanie telefonem; na telefonie start od wycieczki.
-- [ ] **A2 Wieczór w panoramach:** 24 panoramy wieczorne, przełącznik dzień/wieczór w panoramie.
+- [x] **A2 Wieczór w panoramach:** 24 panoramy wieczorne, przełącznik dzień/wieczór w panoramie.
 - [ ] **A3 Lepszy obraz w spacerze na żywo:** test (panoramy jako odbicia i światło otoczenia pokoju, lekkie cieniowanie kątów), porównanie przed/po, zostaje to, co zaakceptowane.
 - [ ] **A4 Miarka:** wymiary pokoi na rzucie z góry, mierzenie odległości kliknięciem w dwa punkty.
 - [ ] **A5 Pierwsze wrażenie:** ekran ładowania z postępem, link do pokoju i stylu, miniatura linku, komunikat dla starych przeglądarek.

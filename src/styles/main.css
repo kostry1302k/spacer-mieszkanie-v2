@@ -606,3 +606,11 @@ kbd {
   font: 600 15px system-ui, sans-serif;
   cursor: pointer;
 }
+
+/* Styl i pora dnia obok siebie; na wąskim ekranie pora przechodzi pod spód. */
+.pano-options {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}

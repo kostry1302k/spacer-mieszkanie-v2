@@ -105,7 +105,8 @@ const walkActive = () => desktop.locked || desktop.free || touchWalking;
 const sidebar = document.createElement('div');
 sidebar.className = 'sidebar';
 // ── Panoramy 360° z Blendera: przycisk w pokoju, który ma render dla bieżącego stylu i pory dnia (też klawisz P).
-// W panoramie wycieczka: kropki do innych miejsc i przełącznik stylu; po wyjściu gracz stoi w miejscu panoramy. ──
+// W panoramie wycieczka: kropki do innych miejsc, przełącznik stylu i pory dnia; po wyjściu gracz stoi w miejscu
+// panoramy, a spacer przechodzi na wybrany styl i porę. ──
 type PanoramaPoint = (typeof panoramas)[number];
 const pano = new PanoramaViewer((heading) => closePanorama(heading));
 document.querySelector('#app')!.appendChild(pano.element);
@@ -123,8 +124,9 @@ fetch(`${import.meta.env.BASE_URL}pano/${siteId}/index.json`)
     panoReady = new Set(names);
     hud.setTourAvailable(Boolean(tourStart()));
   });
-const panoKey = (p: { id: string }, mode = loadedMode) => `${mode}-${p.id}-${store.get().time}`;
-const panoUrl = (p: PanoramaPoint, mode: ModeId) => `${import.meta.env.BASE_URL}pano/${siteId}/${panoKey(p, mode)}.jpg`;
+type Time = AppState['time'];
+const panoKey = (p: { id: string }, mode = loadedMode, time: Time = store.get().time) => `${mode}-${p.id}-${time}`;
+const panoUrl = (p: PanoramaPoint, mode: ModeId, time: Time) => `${import.meta.env.BASE_URL}pano/${siteId}/${panoKey(p, mode, time)}.jpg`;
 const roomName = (id: string) => apartment.rooms.find((r) => r.id === id)?.name ?? id;
 const distance = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.hypot(a.x - b.x, a.y - b.y);
 
@@ -166,7 +168,7 @@ function passages(): { x: number; y: number; rooms: [string, string] }[] {
 function spotsFor(p: PanoramaPoint, mode: ModeId): PanoSpot[] {
   const blockers = wallBoxes(apartment, variantOf(store.get())).filter((b) => b.z0 < 100);
   const clear = (x: number, y: number) => !blockers.some((w) => segmentHitsRect(p.x, p.y, x, y, w));
-  const ready = panoramas.filter((q) => q !== p && panoReady.has(panoKey(q, mode)));
+  const ready = panoramas.filter((q) => q !== p && panoReady.has(panoKey(q, mode, panoTime)));
   const spots: PanoSpot[] = ready
     .filter((q) => q.room === p.room && clear(q.x, q.y))
     .map((q) => ({ label: q.label ?? roomName(q.room), x: q.x, y: q.y, heading: Math.atan2(q.x - p.x, q.y - p.y), go: () => void goToPanorama(q) }));
@@ -186,7 +188,12 @@ function spotsFor(p: PanoramaPoint, mode: ModeId): PanoSpot[] {
 
 let panoAt: PanoramaPoint | null = null;
 let panoMode: ModeId = DEFAULT_MODE;
+let panoTime: Time = 'day';
 let panoLoading = false;
+const TIMES: { id: Time; label: string }[] = [
+  { id: 'day', label: '☀ Dzień' },
+  { id: 'evening', label: '☾ Wieczór' },
+];
 
 function panoView(p: PanoramaPoint): PanoView {
   return {
@@ -194,16 +201,21 @@ function panoView(p: PanoramaPoint): PanoView {
     point: p,
     spots: spotsFor(p, panoMode),
     choices: Object.values(MODES)
-      .filter((m) => panoReady.has(panoKey(p, m.id)))
-      .map((m) => ({ label: m.label, active: m.id === panoMode, pick: () => void switchPanoramaMode(m.id) })),
+      .filter((m) => panoReady.has(panoKey(p, m.id, panoTime)))
+      .map((m) => ({ label: m.label, active: m.id === panoMode, pick: () => void switchPanorama(m.id, panoTime) })),
+    times: TIMES.filter((t) => panoReady.has(panoKey(p, panoMode, t.id))).map((t) => ({
+      label: t.label,
+      active: t.id === panoTime,
+      pick: () => void switchPanorama(panoMode, t.id),
+    })),
   };
 }
 
-async function loadPanorama(p: PanoramaPoint, mode: ModeId): Promise<THREE.Texture | null> {
+async function loadPanorama(p: PanoramaPoint, mode: ModeId, time = panoTime): Promise<THREE.Texture | null> {
   if (panoLoading) return null;
   panoLoading = true;
   try {
-    return await pano.load(panoUrl(p, mode));
+    return await pano.load(panoUrl(p, mode, time));
   } finally {
     panoLoading = false;
   }
@@ -213,6 +225,7 @@ async function openPanorama(p = currentPanorama()): Promise<void> {
   if (!p || !loadedMode || store.get().view !== 'walk' || pano.active) return;
   hud.setHint('Wczytywanie zdjęcia 360°…');
   panoMode = loadedMode;
+  panoTime = store.get().time;
   const texture = await loadPanorama(p, panoMode);
   hud.setHint(null);
   if (!texture) return;
@@ -236,23 +249,26 @@ async function goToPanorama(q: PanoramaPoint): Promise<void> {
   pano.moveTo(texture, panoView(q));
 }
 
-async function switchPanoramaMode(mode: ModeId): Promise<void> {
+/** Ta sama panorama w innym stylu albo o innej porze dnia. */
+async function switchPanorama(mode: ModeId, time: Time): Promise<void> {
   if (!panoAt || pano.busy) return;
-  const texture = await loadPanorama(panoAt, mode);
+  const texture = await loadPanorama(panoAt, mode, time);
   if (!texture) return;
   if (!pano.active) return texture.dispose();
   panoMode = mode;
+  panoTime = time;
   pano.swap(texture, panoView(panoAt));
 }
 
-/** Po wyjściu z panoramy gracz stoi w jej miejscu, patrzy tam, gdzie w panoramie, a spacer przechodzi na wybrany styl. */
+/** Po wyjściu z panoramy gracz stoi w jej miejscu, patrzy tam, gdzie w panoramie, a spacer przechodzi na wybrany styl i porę. */
 function closePanorama(heading: number): void {
   if (panoAt) {
     player.place(panoAt.x, panoAt.y, THREE.MathUtils.radToDeg(heading));
     player.settle([...colliders, ...doors.colliders()]);
   }
   panoAt = null;
-  if (panoMode !== store.get().mode) store.set({ mode: panoMode });
+  const { mode, time } = store.get();
+  if (panoMode !== mode || panoTime !== time) store.set({ mode: panoMode, time: panoTime });
   applyView();
 }
 
@@ -284,6 +300,8 @@ let loadedMode: ModeId | null = null;
 let environment: THREE.Group | null = null;
 let model: ApartmentModel | null = null;
 let furniture: PlacedFurniture | null = null;
+/** Lampy sceny: z mebli albo gołe żarówki stanu surowego – te same trafiają do eksportu dla Blendera. */
+let lamps: ReturnType<typeof bulbLamps> = [];
 const models = new ModelCache();
 let colliders: Rect[] = [];
 let hoveredDoor: string | null = null;
@@ -349,7 +367,8 @@ function rebuild(): void {
     colliders.push(...furniture.colliders);
   }
   labels.build(apartment, variant);
-  lighting.setLamps(furniture ? furniture.lamps : def.ceilingFixture === 'bulb' ? bulbLamps(apartment, variant) : []);
+  lamps = furniture ? furniture.lamps : def.ceilingFixture === 'bulb' ? bulbLamps(apartment, variant) : [];
+  lighting.setLamps(lamps);
   minimap.build(variant);
   roomList.build(variant);
   // Gracz mógł stać w miejscu nowej ścianki – wypychamy go do najbliższego wolnego miejsca.
@@ -485,7 +504,7 @@ if (isDebug) {
   const exportBake = async (time: 'day' | 'evening' = store.get().time, full = false) => {
     if (!model || !environment || !loadedMode) return 'brak sceny';
     const glb = await exportBakeScene([model.root, ...(furniture ? [furniture.group] : [])], environment, full);
-    const lights = bakeLights(furniture?.lamps ?? [], time, `public/assets/hdri/${SKY_HDRI.id}_2k.hdr`, lighting.sunDirection);
+    const lights = bakeLights(lamps, time, `public/assets/hdri/${SKY_HDRI.id}_2k.hdr`, lighting.sunDirection);
     const upload = (name: string, body: BodyInit) => fetch(`/__bake/upload?name=${name}`, { method: 'POST', body });
     await upload(`${loadedMode}${full ? '-full' : ''}.glb`, glb);
     await upload(`${loadedMode}-${time}.json`, JSON.stringify(lights));

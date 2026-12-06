@@ -35,6 +35,8 @@ export interface Panorama {
   fill?: number;
   /** Podpis w wycieczce, gdy pokój ma kilka panoram (domyślnie nazwa pokoju). */
   label?: string;
+  /** Ekspozycja wieczorna, gdy inna niż dzienna (np. balkon: w dzień ostre słońce, wieczorem tylko zmierzch). */
+  eveningExposure?: number;
 }
 
 export const { id: siteId, apartment, badge } = site;
